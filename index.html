@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ar" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conri Coding — 3D Parallax Tilt Card</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  body { background: #0A0A0B; font-family: 'Inter', sans-serif; margin: 0; }
+  .font-display { font-family: 'Space Grotesk', sans-serif; }
+  .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+  .tilt-wrap { perspective: 1200px; }
+
+  .tilt-card {
+    transition: transform 0.35s cubic-bezier(.2,.8,.2,1),
+                box-shadow 0.35s ease;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+
+  .tilt-glow {
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    background: linear-gradient(135deg, #22d3ee 0%, #2563eb 40%, #7c3aed 70%, #d946ef 100%);
+    filter: blur(18px);
+    opacity: 0.35;
+    transition: opacity 0.35s ease;
+    z-index: -1;
+  }
+
+  .tilt-card:hover .tilt-glow,
+  .tilt-card.touched .tilt-glow {
+    opacity: 0.65;
+  }
+
+  .tilt-border {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.5px;
+    background: linear-gradient(135deg, #22d3ee, #2563eb, #7c3aed, #d946ef);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  .tilt-shine {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+      circle at var(--shine-x, 50%) var(--shine-y, 50%),
+      rgba(255,255,255,0.22),
+      transparent 55%
+    );
+    opacity: 0;
+    transition: opacity 0.25s ease;
+    pointer-events: none;
+  }
+
+  .tilt-card:hover .tilt-shine,
+  .tilt-card.touched .tilt-shine {
+    opacity: 1;
+  }
+
+  .tilt-layer-deep { transform: translateZ(10px); }
+  .tilt-layer-mid  { transform: translateZ(28px); }
+  .tilt-layer-top  { transform: translateZ(46px); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone@7.27.1/babel.min.js" crossorigin></script>
+
+<script type="text/babel" data-presets="react,env">
+const { useRef, useState, useCallback } = React;
+
+const MAX_TILT = 14;
+
+function TiltCard({ image, title, description, buttonLabel, buttonHref }) {
+  const cardRef = useRef(null);
+  const [transform, setTransform] = useState("rotateX(0deg) rotateY(0deg) scale(1)");
+  const [shinePos, setShinePos] = useState({ x: "50%", y: "50%" });
+  const [touched, setTouched] = useState(false);
+
+  const applyTilt = useCallback((clientX, clientY) => {
+    const el = cardRef.current;
+    if (!el) return;
+    const bounds = el.getBoundingClientRect();
+    const px = (clientX - bounds.left) / bounds.width;
+    const py = (clientY - bounds.top) / bounds.height;
+
+    const rotateY = (px - 0.5) * MAX_TILT * 2;
+    const rotateX = (0.5 - py) * MAX_TILT * 2;
+
+    setTransform(`rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(1.03)`);
+    setShinePos({ x: `${px * 100}%`, y: `${py * 100}%` });
+  }, []);
+
+  const reset = useCallback(() => {
+    setTransform("rotateX(0deg) rotateY(0deg) scale(1)");
+    setTouched(false);
+  }, []);
+
+  return (
+    <div className="tilt-wrap">
+      <article
+        ref={cardRef}
+        className={`tilt-card relative w-[320px] rounded-3xl bg-[#0F0F11]/80 backdrop-blur-xl
+                    border border-white/5 overflow-hidden ${touched ? "touched" : ""}`}
+        style={{ transform, "--shine-x": shinePos.x, "--shine-y": shinePos.y }}
+        onMouseMove={(e) => applyTilt(e.clientX, e.clientY)}
+        onMouseLeave={reset}
+        onTouchStart={(e) => {
+          setTouched(true);
+          applyTilt(e.touches[0].clientX, e.touches[0].clientY);
+        }}
+        onTouchMove={(e) => applyTilt(e.touches[0].clientX, e.touches[0].clientY)}
+        onTouchEnd={reset}
+      >
+        <div className="tilt-glow"></div>
+        <div className="tilt-border"></div>
+        <div className="tilt-shine"></div>
+
+        <div className="tilt-layer-deep relative">
+          <img
+            src={image}
+            alt={title}
+            className="w-full h-44 object-cover"
+          />
+        </div>
+
+        <div className="tilt-layer-mid relative p-5 flex flex-col gap-2">
+          <h3 className="font-display text-xl text-white tracking-tight">
+            {title}
+          </h3>
+          <p className="text-sm text-white/60 leading-relaxed">
+            {description}
+          </p>
+        </div>
+
+        <div className="tilt-layer-top relative px-5 pb-5">
+          <a
+            href={buttonHref}
+            className="inline-flex items-center justify-center w-full rounded-xl px-4 py-2.5
+                       font-mono text-sm text-white
+                       bg-gradient-to-r from-cyan-500 via-blue-600 to-purple-600
+                       outline-none focus-visible:ring-2 focus-visible:ring-cyan-400
+                       focus-visible:ring-offset-2 focus-visible:ring-offset-black
+                       active:scale-95 transition-transform"
+          >
+            {buttonLabel}
+          </a>
+        </div>
+      </article>
+    </div>
+  );
+}
+
+function App() {
+  return (
+    <div className="min-h-screen flex items-center justify-center">
+      <TiltCard
+        image="img.png"
+        title="Obsidian Stream"
+        description="منصة بث وأنمي بهوية بصرية فاخرة وتفاعل سينمائي."
+        buttonLabel="استكشف المشروع"
+        buttonHref="#"
+      />
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
